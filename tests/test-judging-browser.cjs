@@ -78,6 +78,7 @@ async function exercise(browser, base, width) {
       'linked',
       'nominated',
       'blackAmong',
+      'check',
       'note',
     ]
   );
@@ -98,9 +99,13 @@ async function exercise(browser, base, width) {
   assert.doesNotMatch(await dialog.textContent(), /Выберите один номер/);
   await click('mark-target', 1);
   await click('add-mark');
+  await click('mark', 'check');
+  await click('mark-target', 3);
+  await click('mark-target', 4);
+  await click('add-mark');
   assert.match(
     await dialog.locator('#judging-player-entries').textContent(),
-    /3 7↑.*9↑↑.*10↓↓.*1!/
+    /3 7↑.*9↑↑.*10↓↓.*1!.*4\?/
   );
   await page.screenshot({ path: path.join(os.tmpdir(), `mafia-judge-player-${width}.png`) });
   await click('step-player', 6);
@@ -188,7 +193,10 @@ async function exercise(browser, base, width) {
     await page.locator('#judging-round-log').textContent(),
     /№1: 5 ← №1, №2, №3, №4, №5.*Переголосование.*№1: 6/
   );
-  assert.equal(await seat(5).locator('.player-slot-nick').textContent(), '3 7↑ · 9↑↑ · 10↓↓ · 1!');
+  assert.equal(
+    await seat(5).locator('.player-slot-nick').textContent(),
+    '3 7↑ · 9↑↑ · 10↓↓ · 1! · 4?'
+  );
   assert.equal(
     await seat(5)
       .locator('.player-slot-nick')
@@ -233,7 +241,7 @@ async function exercise(browser, base, width) {
   assert.match(await action('round', 3).textContent(), /3-ий круг.*8-ка/);
   assert.match(await page.locator('#judging-round-log').textContent(), /Цель: №1 · уже вне стола/);
   await click('round', 0);
-  assert.match(await seat(5).textContent(), /3 7↑/);
+  assert.match(await seat(5).textContent(), /3 7↑.*4\?/);
   // Historical corrections keep following circles intact and can be canceled before saving.
   await click('edit-vote', 1);
   assert.match(await action('candidate', 1).getAttribute('aria-label'), /голосов: 6/);

@@ -26,6 +26,7 @@
     linked: ['≈', 'Вписан к', 1],
     nominated: ['!', 'Выставил', 1],
     blackAmong: ['+', 'Есть чёрный в'],
+    check: ['?', 'Проверка', 1],
     note: ['✎', 'Заметка'],
   };
 
@@ -539,7 +540,7 @@
               on: panel.mark === key,
               cls:
                 'flex flex-col items-center justify-center gap-1 px-0.5' +
-                (key === 'note' ? ' col-span-3' : ''),
+                (key === 'note' ? ' col-span-2' : ''),
             }
           );
         })
