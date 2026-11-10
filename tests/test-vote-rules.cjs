@@ -122,6 +122,12 @@ check('пул не исчерпан — null остаются', VR.fillZeroesIfP
 ]);
 check('пул исчерпан — null → 0', VR.fillZeroesIfPoolExhausted([6, null, 4], 10), [6, 0, 4]);
 
+console.log('Большинство за подъём:');
+check('5 из 10 — оставили', VR.resolveRaiseAll(5, 10), { status: 'keep', required: 6 });
+check('6 из 10 — подняли', VR.resolveRaiseAll(6, 10), { status: 'hang', required: 6 });
+check('5 из 9 — подняли', VR.resolveRaiseAll(5, 9), { status: 'hang', required: 5 });
+check('0 из 8 — оставили', VR.resolveRaiseAll(0, 8), { status: 'keep', required: 5 });
+
 if (failures) {
   console.error('\nПровалено проверок: ' + failures);
   process.exit(1);

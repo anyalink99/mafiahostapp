@@ -25,7 +25,10 @@
           e.eliminatedIds = e.eliminatedIds.filter(function (x) {
             return x !== playerId;
           });
-          if (e.eliminatedIds.length === 0) app.gameLog.splice(i, 1);
+          if (e.eliminatedIds.length === 0) {
+            if (e.source === 'judging') e.type = 'vote_no_elimination';
+            else app.gameLog.splice(i, 1);
+          }
           return;
         }
         if (e.type === 'elimination' && e.playerId === playerId && e.reason === 'hang') {
@@ -33,13 +36,14 @@
           return;
         }
       } else if (e.type === 'elimination' && e.playerId === playerId && e.reason === reason) {
-        app.gameLog.splice(i, 1);
+        if (e.source === 'judging' && reason === 'shot') e.type = 'night_corrected';
+        else app.gameLog.splice(i, 1);
         return;
       }
     }
   };
 
-  app.setPlayerEliminationState = function (id, reason) {
+  app.setPlayerEliminationState = function (id, reason, opts) {
     var p = app.players.find(function (x) {
       return x.id === id;
     });
@@ -56,6 +60,8 @@
         reason === 'hang' && app.nomineeQueue.length === 1 && app.nomineeQueue[0] === id;
       p.eliminationReason = reason;
       var elimEntry = { type: 'elimination', ts: Date.now(), playerId: id, reason: reason };
+      if (opts && opts.source) elimEntry.source = opts.source;
+      if (opts && opts.dayNum != null) elimEntry.dayNum = opts.dayNum;
       if (singleNomineeHang) {
         elimEntry.outsideVoteSingleNominee = true;
         elimEntry.votePoolTotal = poolBefore;
@@ -190,7 +196,12 @@
         app.activeVoteRound &&
         app.activeVoteRound.phase === 'counting' &&
         app.activeVoteRound.tieRevote;
-      go.textContent = revote ? 'Переголосование' : 'Голосование';
+      go.textContent =
+        app.activeVoteRound && app.activeVoteRound.phase === 'raiseAll'
+          ? 'Голосование за подъём'
+          : revote
+            ? 'Переголосование'
+            : 'Голосование';
       go.disabled = !ok;
       if (ok) {
         go.className =

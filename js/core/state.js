@@ -127,6 +127,8 @@ window.MafiaApp = window.MafiaApp || {};
 
   app.gameSideNotesCollapsed = false;
 
+  app.judgingData = null;
+
   app.saveState = function () {
     try {
       const payload = {
@@ -157,6 +159,7 @@ window.MafiaApp = window.MafiaApp || {};
         gameSideShowRoles: app.gameSideShowRoles,
         gameSideNotes: app.gameSideNotes,
         gameSideNotesCollapsed: app.gameSideNotesCollapsed,
+        judgingData: app.judgingData,
       };
       app.gameRepository.write(app.STORAGE_KEY, payload);
       if (app.scheduleCurrentGameHistorySync) app.scheduleCurrentGameHistorySync();
@@ -167,6 +170,8 @@ window.MafiaApp = window.MafiaApp || {};
     try {
       const data = app.gameRepository.read(app.STORAGE_KEY, null);
       if (!data) return false;
+      app.judgingData =
+        data.judgingData && typeof data.judgingData === 'object' ? data.judgingData : null;
       // Old games used the FSM scale, regardless of the current default setting.
       app.scoringSystem = data.scoringSystem === 'msl' ? 'msl' : 'fsm';
       if (data.roles && Array.isArray(data.roles)) app.roles = data.roles;
@@ -392,6 +397,7 @@ window.MafiaApp = window.MafiaApp || {};
     app.summarySkipLineOverrides = {};
     app.gameSideNotes = '';
     app.gameSideNotesCollapsed = false;
+    app.judgingData = null;
     if (app.clockApi) app.clockApi.stop('host-main');
     else if (app.timerInterval) clearInterval(app.timerInterval);
     app.timerInterval = null;
@@ -425,6 +431,7 @@ window.MafiaApp = window.MafiaApp || {};
     if (app.nomineeQueue && app.nomineeQueue.length > 0) return true;
     if (app.activeVoteRound) return true;
     if (app.urbanNightDraft) return true;
+    if (app.judgingData) return true;
     if (app.gameLog && app.gameLog.length > 0) return true;
     if (
       app.roleState &&

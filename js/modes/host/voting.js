@@ -144,9 +144,9 @@
     var s = app.activeVoteRound;
     if (!s || s.phase !== 'raiseAll') return;
     var n = s.poolTotal;
-    if (value < 0 || value > n) return;
-    var majority = value > n / 2;
-    if (majority) {
+    var result = app.voteApi.resolveRaiseAll(value, n);
+    if (result.status === 'pending') return;
+    if (result.status === 'hang') {
       app.finalizeVoteHang(s.raiseCandidateIds, value);
     } else {
       app.gameLog.push({

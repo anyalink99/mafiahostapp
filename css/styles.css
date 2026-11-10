@@ -1547,7 +1547,8 @@ input.mafia-checkbox:active:not(:disabled) {
     height: calc(100dvh - var(--global-timer-h, 96px));
   }
   body.has-global-timer #role-screen,
-  body.has-global-timer #vote-screen {
+  body.has-global-timer #vote-screen,
+  body.has-global-timer #judging-screen {
     top: 0;
     height: 100vh;
     height: 100dvh;
@@ -1555,6 +1556,12 @@ input.mafia-checkbox:active:not(:disabled) {
   /* В шапках экранов прячем «← Меню» — навигация переехала в timer-panel. */
   [data-goto='menu-screen'] {
     display: none !important;
+  }
+  #judging-screen [data-goto='menu-screen'] {
+    display: inline-block !important;
+  }
+  body.judging-active #timer-panel-host {
+    visibility: hidden;
   }
 }
 

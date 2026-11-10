@@ -256,10 +256,10 @@
     var s = app.autoState;
     if (!s.vote || s.vote.phase !== 'raiseAll') return;
     var n = s.vote.poolTotal;
-    if (value < 0 || value > n) return;
+    var result = app.voteApi.resolveRaiseAll(value, n);
+    if (result.status === 'pending') return;
     A.pushHistory();
-    var majority = value > n / 2;
-    if (majority) {
+    if (result.status === 'hang') {
       finalizeMultiHang(s.vote.raiseCandidateIds.slice());
     } else {
       A.transitionToNight((s.nightNum || 0) + 1);

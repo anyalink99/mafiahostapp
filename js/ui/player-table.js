@@ -83,6 +83,8 @@
       var unavailableLabel =
         unavailable && adapter.unavailableLabel ? adapter.unavailableLabel(player) : '';
       var displayNick = unavailableLabel || nick || 'Псевдоним';
+      var slotNote = adapter.getSlotNote ? adapter.getSlotNote(player) : '';
+      if (slotNote) displayNick = slotNote;
       var muted = unavailable ? ' opacity-[0.4] cursor-not-allowed' : out ? ' opacity-[0.55]' : '';
       var interactive = unavailable ? '' : ' hover:border-mafia-gold/35';
 
@@ -141,6 +143,7 @@
               'Игрок №' +
               player.id +
               (nick ? ', псевдоним ' + nick : '') +
+              (slotNote ? ', ' + slotNote : '') +
               (unavailableLabel ? ', ' + unavailableLabel : ''),
           },
           [
@@ -169,15 +172,19 @@
               'div',
               {
                 className:
-                  'player-slot-nick mt-1 w-full min-w-0 shrink-0 truncate rounded border bg-black/30 px-2 text-center font-sans leading-snug ' +
+                  'player-slot-nick mt-1 w-full min-w-0 shrink-0 rounded border bg-black/30 font-sans leading-snug ' +
+                  (slotNote
+                    ? 'overflow-hidden text-clip whitespace-nowrap px-1 text-left '
+                    : 'truncate px-2 text-center ') +
                   (compact
                     ? 'min-h-[1.25rem] py-0.5 text-xs '
                     : 'mb-2 min-h-[1.75rem] py-1 text-sm ') +
                   (unavailable
                     ? 'border-mafia-border/40 text-mafia-gold/75 italic'
                     : 'border-mafia-border/50 ' +
-                      (nick ? 'text-mafia-cream/95' : 'text-mafia-cream/30')),
+                      (nick || slotNote ? 'text-mafia-cream/95' : 'text-mafia-cream/30')),
                 role: 'presentation',
+                title: slotNote ? displayNick : null,
               },
               displayNick
             ),
@@ -348,11 +355,10 @@
         }
         var dy = event.clientY - gesture.y0;
         var dx = event.clientX - gesture.x0;
-        if (Math.abs(dy) >= SWIPE_Y_MIN && Math.abs(dy) > Math.abs(dx)) {
+        var foulAction = dy < 0 ? gesture.adapter.addFoul : gesture.adapter.removeFoul;
+        if (foulAction && Math.abs(dy) >= SWIPE_Y_MIN && Math.abs(dy) > Math.abs(dx)) {
           markGesture(gesture.mode);
-          if (dy < 0 && gesture.adapter.addFoul) gesture.adapter.addFoul(gesture.playerId);
-          else if (dy > 0 && gesture.adapter.removeFoul)
-            gesture.adapter.removeFoul(gesture.playerId);
+          foulAction.call(gesture.adapter, gesture.playerId);
           vibrate(25);
         }
       },
@@ -386,10 +392,11 @@
         ) {
           return;
         }
+        var foulAction = event.deltaY < 0 ? adapter.addFoul : adapter.removeFoul;
+        if (!foulAction) return;
         event.preventDefault();
         lastWheelAt = Date.now();
-        if (event.deltaY < 0 && adapter.addFoul) adapter.addFoul(playerId);
-        else if (adapter.removeFoul) adapter.removeFoul(playerId);
+        foulAction.call(adapter, playerId);
       },
       { passive: false }
     );

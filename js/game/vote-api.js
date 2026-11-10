@@ -67,5 +67,6 @@
     isLastSlot: isLastSlot,
     cast: cast,
     resolve: resolve,
+    resolveRaiseAll: rules.resolveRaiseAll,
   };
 });

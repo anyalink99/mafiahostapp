@@ -86,8 +86,22 @@
     return { status: 'revote', tied: tied };
   }
 
+  function resolveRaiseAll(votes, poolTotal) {
+    var required = Math.floor(poolTotal / 2) + 1;
+    if (
+      !Number.isInteger(votes) ||
+      !Number.isInteger(poolTotal) ||
+      votes < 0 ||
+      votes > poolTotal
+    ) {
+      return { status: 'pending', required: required };
+    }
+    return { status: votes >= required ? 'hang' : 'keep', required: required };
+  }
+
   return {
     resolveVoteRound: resolveVoteRound,
+    resolveRaiseAll: resolveRaiseAll,
     fillZeroesIfPoolExhausted: fillZeroesIfPoolExhausted,
   };
 });

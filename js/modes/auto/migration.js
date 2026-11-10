@@ -97,6 +97,7 @@
     app.revealedIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
     app.nomineeQueue = s.day && Array.isArray(s.day.nominees) ? s.day.nominees.slice() : [];
     app.activeVoteRound = null;
+    app.judgingData = null;
     app.timeLeft = s.day && typeof s.day.timeLeft === 'number' ? s.day.timeLeft : 60;
     app.playerRoleOverrides = {};
     app.winningTeam = null;

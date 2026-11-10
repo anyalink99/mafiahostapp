@@ -496,6 +496,44 @@
     </div>
 </div>
 
+<div id="judging-screen" class="screen flex flex-col min-h-0 gap-4 p-4 sm:p-6">
+    <div class="mh-content-cap flex-shrink-0">
+        <div class="relative bg-mafia-coal border border-mafia-border rounded-lg p-3 sm:p-4 min-w-0">
+            <button type="button" data-goto="menu-screen" class="absolute left-3 top-3 sm:left-4 sm:top-4 z-10 text-mafia-gold/80 hover:text-mafia-gold text-sm sm:text-base uppercase tracking-wider cursor-pointer text-left leading-none">← Меню</button>
+            <h1 class="text-center font-display font-bold text-xl sm:text-2xl text-mafia-gold px-20">Судейство</h1>
+            <button type="button" data-action="judging-tools" aria-label="Инструменты судьи" title="Инструменты судьи" class="absolute right-2.5 top-2.5 sm:right-3 sm:top-3 z-10 w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-lg border-2 bg-mafia-card border-mafia-border text-mafia-cream hover:border-mafia-gold/50 transition-colors cursor-pointer">
+                <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            </button>
+            <div class="flex justify-center w-full min-w-0 pt-3 sm:pt-4">
+                <nav id="judging-rounds" class="timer-control-frame flex flex-nowrap items-center gap-2 max-w-full min-w-0 overflow-x-auto rounded-lg border border-mafia-border/60 bg-mafia-black/25 px-3 py-2 sm:px-5 sm:py-3" aria-label="Круги игры"></nav>
+            </div>
+        </div>
+    </div>
+    <div class="desktop-workspace mh-content-cap flex-1 min-h-0 flex flex-col lg:flex-row gap-3 lg:gap-4 overflow-y-auto lg:overflow-hidden">
+        <div class="flex flex-1 min-w-0 min-h-[23rem] lg:min-h-0 flex-col">
+            <div id="judging-seats" class="player-grid flex-1 min-h-0" aria-label="Места за столом"></div>
+        </div>
+        <aside class="flex flex-col gap-3 shrink-0 min-h-0 lg:w-[20rem] xl:w-[22rem]">
+            <div id="judging-round-log" aria-label="Ход круга" class="bg-mafia-coal border border-mafia-border rounded-lg p-3 flex-1 min-h-0 lg:overflow-y-auto space-y-2 break-words text-sm text-mafia-cream/85"></div>
+        </aside>
+    </div>
+    <footer id="judging-action-bar" class="mh-content-cap flex-shrink-0 flex flex-col bg-mafia-coal border border-mafia-border rounded-lg p-3 sm:p-4"></footer>
+</div>
+
+<div id="judging-dialog" class="modal-overlay fixed inset-0 z-[60] hidden flex items-center justify-center p-4 bg-black/70" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="judging-dialog-title">
+    <div class="absolute inset-0" data-action="judging-dismiss" aria-hidden="true"></div>
+    <div class="modal-panel relative z-10 bg-mafia-coal border-2 border-mafia-gold/40 rounded-lg px-5 pt-6 pb-4 max-w-sm w-full shadow-xl max-h-[90dvh] overflow-y-auto">
+        <div id="judging-player-discipline" class="absolute left-3 top-3 empty:hidden"></div>
+        <button type="button" class="modal-panel__close-x" data-action="judging-close" aria-label="Закрыть">×</button>
+        <div class="mb-3 px-7 text-center break-words">
+            <p id="judging-dialog-context" class="text-xs text-mafia-cream/60"></p>
+            <h2 id="judging-dialog-title" class="font-display text-mafia-gold text-2xl font-bold tracking-wide leading-tight"></h2>
+        </div>
+        <div id="judging-player-nav" class="mb-3 flex justify-center gap-2 empty:hidden" role="group" aria-label="Перейти к другому игроку"></div>
+        <div id="judging-dialog-body" class="flex flex-col gap-2.5"></div>
+    </div>
+</div>
+
 <div id="vote-screen" class="screen flex flex-col min-h-0 gap-4 p-4 sm:p-6">
     <div class="flex items-center justify-between flex-shrink-0 py-2">
         <button type="button" data-goto="game-screen" class="text-mafia-gold/80 hover:text-mafia-gold text-sm sm:text-base uppercase tracking-wider cursor-pointer">← Игровой стол</button>
@@ -530,12 +568,6 @@
     <div id="summary-scroll" class="desktop-workspace mh-content-cap flex-1 min-h-0 flex flex-col lg:flex-row gap-4 lg:gap-4 overflow-y-auto overflow-x-hidden lg:overflow-hidden pb-6 lg:pb-0">
         <!-- Колонка 1: ведущий, победитель, гармошка игроков -->
         <div class="flex-shrink-0 lg:flex-1 min-w-0 min-h-0 flex flex-col gap-4 lg:overflow-hidden w-full max-w-2xl mx-auto lg:max-w-none lg:mx-0">
-            <section class="bg-mafia-coal border border-mafia-border rounded-lg px-4 py-3 sm:px-5 sm:py-3.5 flex-shrink-0">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span id="summary-scoring-label" class="text-sm text-mafia-cream/75"></span>
-                    <button type="button" data-action="scoring-guide-open" class="rounded border border-mafia-gold/45 bg-mafia-blood/25 px-3 py-2 text-xs font-semibold text-mafia-gold hover:bg-mafia-blood/40">Руководство по допам</button>
-                </div>
-            </section>
             <section class="bg-mafia-coal border border-mafia-border rounded-lg px-4 py-3 sm:px-5 sm:py-3.5 flex-shrink-0">
                 <div class="flex min-w-0 flex-nowrap items-center gap-3 sm:gap-4">
                     <label for="summary-host-name" class="font-display text-mafia-gold text-base tracking-widest shrink-0 leading-none">Ведущий:</label>
@@ -579,6 +611,10 @@
             </section>
         </div>
     </div>
+    <footer class="mh-content-cap flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-mafia-border bg-mafia-coal px-4 py-2.5 sm:px-5">
+        <span id="summary-scoring-label" class="text-sm text-mafia-cream/75"></span>
+        <button type="button" data-action="scoring-guide-open" class="rounded border border-mafia-gold/45 bg-mafia-blood/25 px-3 py-2 text-xs font-semibold text-mafia-gold hover:bg-mafia-blood/40">Руководство по допам</button>
+    </footer>
 </div>
 
 <div id="modal-scoring-guide" class="modal-overlay fixed inset-0 z-[70] hidden flex items-center justify-center p-4 bg-black/70" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="scoring-guide-title">
@@ -838,6 +874,7 @@
     <div class="modal-panel relative z-10 bg-mafia-coal border-2 border-mafia-gold/40 rounded-lg p-5 max-w-sm w-full shadow-xl">
         <h2 id="modal-host-tools-title" class="font-display text-mafia-gold text-xl text-center tracking-widest mb-4">Инструменты ведущего</h2>
         <div class="flex flex-col gap-3">
+            <button type="button" data-action="judging-enter" class="w-full py-3 bg-mafia-card hover:bg-mafia-border border border-mafia-gold/55 text-mafia-gold font-semibold uppercase tracking-wider rounded cursor-pointer transition-colors">Судейство</button>
             <div>
                 <button type="button" data-action="host-tools-roles" class="w-full py-3 bg-mafia-blood hover:bg-mafia-bloodLight border-2 border-mafia-gold text-mafia-gold font-semibold uppercase tracking-wider rounded cursor-pointer transition-colors">Назвать роли</button>
                 <div id="host-tools-roles-result" class="hidden mt-3 space-y-1 text-sm text-mafia-cream/90"></div>
@@ -1264,6 +1301,7 @@
 <script src="js/game/urban.js"></script>
 <script src="js/game/roles.js"></script>
 <script src="js/game/scoring.js"></script>
+<script src="js/game/judging.js"></script>
 <script src="js/game/session-api.js"></script>
 <script src="js/game/phase-machine.js"></script>
 <script src="js/game/night-action-registry.js"></script>
@@ -1281,6 +1319,7 @@
 <script src="js/modes/host/voting.js"></script>
 <script src="js/modes/host/night-actions.js"></script>
 <script src="js/modes/host/tools.js"></script>
+<script src="js/modes/host/judging.js"></script>
 <script src="js/modes/auto/core.js"></script>
 <script src="js/modes/auto/music.js"></script>
 <script src="js/modes/auto/setup.js"></script>

@@ -1,7 +1,7 @@
 'use strict';
 // Собирает index.html из html/index.template.html: маркеры
 //   <!-- @include <путь относительно html/> -->
-// заменяются содержимым файла как есть (без какой-либо обработки).
+// заменяются содержимым файла; переводы строк нормализуются к LF.
 // index.html — генерируемый артефакт, коммитится; править нужно html/*.
 //
 // Запуск: npm run build:html (входит в npm run build:extension / copy:www)
@@ -14,7 +14,11 @@ var htmlDir = path.join(root, 'html');
 var templatePath = path.join(htmlDir, 'index.template.html');
 var outPath = path.join(root, 'index.html');
 
-var template = fs.readFileSync(templatePath, 'utf8');
+function readHtml(file) {
+  return fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n');
+}
+
+var template = readHtml(templatePath);
 
 var missing = [];
 var out = template.replace(/[ \t]*<!-- @include ([^\s]+) -->/g, function (full, rel) {
@@ -25,7 +29,7 @@ var out = template.replace(/[ \t]*<!-- @include ([^\s]+) -->/g, function (full, 
   }
   // Содержимое партиала вставляется как есть; завершающий \n файла убираем,
   // потому что перевод строки уже есть после маркера в шаблоне.
-  return fs.readFileSync(file, 'utf8').replace(/\n$/, '');
+  return readHtml(file).replace(/\n$/, '');
 });
 
 if (missing.length) {

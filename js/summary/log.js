@@ -27,6 +27,15 @@
       if (n === 2) return 'Поднятие обоих';
       return 'Поднятие всех';
     }
+    function raiseVoterDetails() {
+      if (!e.raiseAllVoterIds) return '';
+      var line = e.raiseAllVoterIds.length
+        ? ' Поставили: ' + formatSeatNums(e.raiseAllVoterIds) + '.'
+        : '';
+      if (e.raiseAllOutsideVoterIds && e.raiseAllOutsideVoterIds.length)
+        line += ' Отмечены вне стола: ' + formatSeatNums(e.raiseAllOutsideVoterIds) + '.';
+      return line;
+    }
     function hangElimPhrase(ids) {
       var n = ids && ids.length ? ids.length : 0;
       if (n === 0) return '';
@@ -37,14 +46,32 @@
       if (!candidateIds || !candidateIds.length) return '';
       var parts = [];
       for (var i = 0; i < candidateIds.length; i++) {
-        parts.push('№' + candidateIds[i] + ': ' + (votes && votes[i] != null ? votes[i] : '—'));
+        var voters = e.voterIdsByCandidate && e.voterIdsByCandidate[i];
+        parts.push(
+          '№' +
+            candidateIds[i] +
+            ': ' +
+            (votes && votes[i] != null ? votes[i] : '—') +
+            (voters && voters.length ? ' ← ' + formatSeatNums(voters) : '')
+        );
       }
+      if (e.abstainedIds && e.abstainedIds.length)
+        parts.push('без голоса: ' + formatSeatNums(e.abstainedIds));
       return 'Счёт: ' + parts.join('; ') + '.';
     }
     function voteRoundHead(isRevote) {
       var head = isRevote ? 'Переголосование' : 'Голосование';
       if (typeof roundNum === 'number' && roundNum > 0) head += ' #' + roundNum;
       return head;
+    }
+    if (e.type === 'vote_skip') return voteRoundHead(false) + ' пропущено.';
+    if (e.type === 'night_corrected') return 'Отстрел №' + e.playerId + ' отменён.';
+    if (e.type === 'night_target') return 'Выстрел в №' + e.playerId + ' (уже вне стола).';
+    if (e.type === 'night_miss') {
+      var shots = Object.entries(e.shots || {}).map(function (pair) {
+        return '№' + pair[0] + ' → ' + (pair[1] ? '№' + pair[1] : 'не стрелял');
+      });
+      return 'Промах мафии' + (shots.length ? ': ' + shots.join('; ') : '') + '.';
     }
     if (e.type === 'vote_hang') {
       var elimIds = e.eliminatedIds || [];
@@ -69,7 +96,8 @@
           e.raiseAllPoolTotal +
           ' голосов, большинство набрано, ' +
           hangElimPhrase(elimIds) +
-          '.'
+          '.' +
+          raiseVoterDetails()
         );
       }
       var hangHead = voteRoundHead(e.tieRevote);
@@ -85,6 +113,11 @@
       return '';
     }
     if (e.type === 'vote_no_elimination') {
+      if (e.voterIdsByCandidate) {
+        return (
+          voteRoundHead(e.tieRevote) + ' — без выбывания. ' + voteLine(e.candidateIds, e.votes)
+        );
+      }
       var tc = (e.tiedIds || []).length;
       var raHead = raiseAllHeadFromTiedCount(tc > 0 ? tc : 3);
       var pfx;
@@ -96,7 +129,10 @@
           e.votesCast +
           '/' +
           e.poolTotal +
-          ' голосов, большинство не набрано, игроки остаются за столом.'
+          (e.raisePassed
+            ? ' голосов, большинство набрано; выбывание не записано.'
+            : ' голосов, большинство не набрано, игроки остаются за столом.') +
+          raiseVoterDetails()
         );
       }
       return pfx + 'большинство не набрано, выбывания нет.';
@@ -211,6 +247,11 @@
     while (j < indexed.length) {
       var e = indexed[j].e;
       var t = e.type;
+      if (t === 'vote_skip') {
+        rounds.push({ kind: 'vote', events: [e] });
+        j++;
+        continue;
+      }
       if (t === 'elimination' && e.outsideVoteSingleNominee) {
         rounds.push({ kind: 'single', events: [e] });
         j++;
@@ -226,6 +267,10 @@
         while (j < indexed.length) {
           var ee = indexed[j].e;
           var tt = ee.type;
+          if (isJudgingRemoval(ee)) {
+            j++;
+            continue;
+          }
           if (
             tt !== 'vote_tie' &&
             tt !== 'vote_raise_all' &&
@@ -253,6 +298,7 @@
       var tt = ev.type;
       if (
         tt === 'vote_tie' ||
+        tt === 'vote_skip' ||
         tt === 'vote_hang' ||
         tt === 'vote_no_elimination' ||
         tt === 'vote_raise_all'
@@ -269,6 +315,7 @@
     var tt = e.type;
     return (
       tt === 'vote_tie' ||
+      tt === 'vote_skip' ||
       tt === 'vote_hang' ||
       tt === 'vote_no_elimination' ||
       tt === 'vote_raise_all' ||
@@ -277,7 +324,17 @@
   }
 
   function isNightKill(e) {
-    return e && e.type === 'elimination' && (e.reason === 'shot' || e.reason === 'disqual');
+    return (
+      e &&
+      (e.type === 'night_miss' ||
+        e.type === 'night_target' ||
+        (e.type === 'elimination' &&
+          (e.reason === 'shot' || (e.reason === 'disqual' && !isJudgingRemoval(e)))))
+    );
+  }
+
+  function isJudgingRemoval(e) {
+    return e.type === 'elimination' && e.reason === 'disqual' && e.source === 'judging';
   }
 
   function isSameUrbanNightKillPair(a, b) {
@@ -314,13 +371,15 @@
       }
     }
     if (firstDayIdx <= 0) return false;
+    var sawNight = false;
     for (var j = 0; j < firstDayIdx; j++) {
       var ev = indexed[j].e;
       if (!ev) return false;
-      if (ev.type === 'elimination' && (ev.reason === 'shot' || ev.reason === 'disqual')) continue;
-      return false;
+      if (isJudgingRemoval(ev)) continue;
+      if (!isNightKill(ev) && ev.type !== 'night_corrected') return false;
+      sawNight = true;
     }
-    return true;
+    return sawNight;
   };
 
   app.inferRoundsForExport = function (log) {

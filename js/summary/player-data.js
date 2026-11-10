@@ -101,6 +101,7 @@
     });
     for (var i = 0; i < sorted.length; i++) {
       var ev = sorted[i];
+      if (ev && (ev.type === 'night_miss' || ev.type === 'night_target')) return null;
       if (
         ev &&
         ev.type === 'elimination' &&

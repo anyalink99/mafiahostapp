@@ -1,5 +1,5 @@
 // BUILD:PRECACHE-BEGIN (автогенерация scripts/build-sw.cjs — не редактировать руками)
-var CACHE_NAME = 'mafia-host-static-f87d975884de';
+var CACHE_NAME = 'mafia-host-static-2e088fe5cd1e';
 var ASSETS = [
   './',
   './audio/1.mp3',
@@ -78,6 +78,7 @@ var ASSETS = [
   './js/events/summary.js',
   './js/events/voice.js',
   './js/game/donskaya.js',
+  './js/game/judging.js',
   './js/game/kasper.js',
   './js/game/merlin.js',
   './js/game/night-action-registry.js',
@@ -106,6 +107,7 @@ var ASSETS = [
   './js/modes/auto/setup.js',
   './js/modes/auto/vote.js',
   './js/modes/host/cards.js',
+  './js/modes/host/judging.js',
   './js/modes/host/night-actions.js',
   './js/modes/host/player-modal.js',
   './js/modes/host/players.js',
