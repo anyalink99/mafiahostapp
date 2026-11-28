@@ -25,6 +25,7 @@ const server = http.createServer((req, res) => {
 async function exercise(browser, base, width) {
   const context = await browser.newContext({
     viewport: { width, height: width < 768 ? 844 : 900 },
+    hasTouch: width < 768,
     serviceWorkers: 'block',
   });
   await context.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) =>
@@ -49,6 +50,10 @@ async function exercise(browser, base, width) {
   const action = (key, id) =>
     page.locator(`[data-action="judging-${key}"]${id == null ? '' : `[data-id="${id}"]`}`);
   const click = (key, id) => action(key, id).click();
+  const menuForRound = async (tab = screen.locator('#judging-rounds [aria-current="step"]')) => {
+    await tab.click({ button: 'right' });
+    await action('confirm-clear-notes').waitFor({ state: 'visible' });
+  };
   const enter = async () => {
     await page.click('#btn-host-tools');
     await click('enter');
@@ -377,11 +382,14 @@ async function exercise(browser, base, width) {
   );
   // Remove the automatically opened last round without undoing the vote that opened it.
   const removeRound = async () => {
-    await click('tools');
+    await menuForRound();
     await click('confirm-remove-round');
     await click('remove-round');
   };
   await click('round', 1);
+  await click('tools');
+  assert.equal(await action('confirm-remove-round').count(), 0);
+  await click('close');
   await removeRound();
   assert.equal(await action('round').count(), 1);
   assert.equal(await page.evaluate(() => window.MafiaApp.getActivePlayerCount()), 9);
@@ -408,7 +416,7 @@ async function exercise(browser, base, width) {
   await click('nominate', 5);
   await click('close');
   await click('round', 1);
-  await click('tools');
+  await menuForRound();
   await click('confirm-remove-round');
   await click('close');
   assert.equal(await action('round').count(), 4);
@@ -423,13 +431,60 @@ async function exercise(browser, base, width) {
   await click('vote');
   assert.equal(await action('nominate', 5).getAttribute('aria-pressed'), 'true');
   await click('close');
+  // Hold a different round without switching away from the current ballot.
+  const notedTab = action('round', 1);
+  await notedTab.scrollIntoViewIfNeeded();
+  const bounds = await notedTab.boundingBox();
+  const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  if (width < 768) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await action('confirm-clear-notes').waitFor({ state: 'visible' });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+  } else {
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await action('confirm-clear-notes').waitFor({ state: 'visible' });
+    await page.mouse.up();
+  }
+  assert.match(await dialog.locator('#judging-dialog-context').textContent(), /1-ый круг/);
+  await click('confirm-clear-notes');
+  await page.keyboard.press('Escape');
+  assert.equal(await action('round', 2).getAttribute('aria-current'), 'step');
+  assert.ok(await page.evaluate(() => window.MafiaApp.judgingData.notes[1][5].length));
   await removeRound();
   assert.equal(await action('round').count(), 2);
   assert.match(await seat(5).textContent(), /4\?/);
+  await seat(5).click();
+  await click('mark', 'note');
+  await dialog.getByRole('textbox', { name: 'Заметка об игроке' }).fill('Текст к проверке');
+  await click('add-mark');
+  await click('close');
+  await click('round', 0);
+  await seat(5).click();
+  await click('mark-target', 2);
+  await click('add-mark');
+  await click('close');
+  const beforeClear = await page.evaluate(() => window.MafiaApp.gameLog);
+  await action('round', 1).press('Shift+F10');
+  await click('confirm-clear-notes');
+  await click('clear-notes');
+  assert.equal(await action('round', 0).getAttribute('aria-current'), 'step');
+  assert.match(await seat(5).textContent(), /2↑/);
+  assert.deepEqual(await page.evaluate(() => window.MafiaApp.gameLog), beforeClear);
+  await page.reload();
+  await page.evaluate(() => window.MafiaApp.navigateToScreen('game-screen'));
+  await enter();
+  assert.doesNotMatch(await seat(5).textContent(), /4\?|Текст к проверке/);
+  await menuForRound();
+  assert.ok(await action('confirm-clear-notes').isDisabled());
+  await click('close');
   await removeRound();
   assert.equal(await action('round').count(), 1);
-  await click('tools');
+  await menuForRound();
   assert.equal(await action('confirm-remove-round').count(), 0);
+  assert.ok(await action('confirm-clear-notes').isEnabled());
   await click('close');
   assert.deepEqual(errors, []);
   await context.close();

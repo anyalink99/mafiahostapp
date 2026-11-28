@@ -203,15 +203,17 @@
     strip.replaceChildren(
       ...all.map(function (item) {
         var count = (item.seats || (item === latest ? latest.live : item.beforeNight)).length;
-        return button(
+        var tab = button(
           [
             text('strong', '', roundLabel(item.number)),
             text('span', 'text-xs font-normal text-mafia-cream/75', count + '-ка'),
           ],
           'round',
           item.number,
-          { cls: 'grid gap-1 shrink-0 px-3 text-left text-sm', current: item === round }
+          { cls: 'grid gap-1 shrink-0 select-none px-3 text-left text-sm', current: item === round }
         );
+        bindRoundMenu(tab, item.number);
+        return tab;
       })
     );
     strip.appendChild(button('+', 'add-round', null, { icon: true, label: 'Добавить круг' }));
@@ -395,6 +397,59 @@
     return panel && panel.edit ? panel.edit.round : current();
   }
 
+  function bindRoundMenu(tab, number) {
+    tab.setAttribute('aria-haspopup', 'dialog');
+    tab.setAttribute('aria-keyshortcuts', 'Shift+F10');
+    function showMenu(pointerGesture) {
+      if (panel || !tab.isConnected || !el('judging-screen').classList.contains('active')) return;
+      if (pointerGesture) {
+        // A touch release can synthesize a click on the overlay that just opened.
+        var gesture = new AbortController();
+        var capture = { capture: true, signal: gesture.signal };
+        document.addEventListener(
+          'pointerdown',
+          function () {
+            gesture.abort();
+          },
+          capture
+        );
+        document.addEventListener(
+          'keydown',
+          function () {
+            gesture.abort();
+          },
+          capture
+        );
+        document.addEventListener(
+          'click',
+          function (event) {
+            gesture.abort();
+            if (event.detail) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          capture
+        );
+      }
+      tab.focus({ preventScroll: true });
+      open('roundMenu', { roundNumber: number });
+    }
+    window.Kit.fx.longpress(tab, function (event) {
+      if (event.button === 0 && event.isPrimary) showMenu(true);
+    });
+    tab.addEventListener('contextmenu', function (event) {
+      event.preventDefault();
+      showMenu(true);
+    });
+    tab.addEventListener('keydown', function (event) {
+      if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+        event.preventDefault();
+        showMenu();
+      }
+    });
+  }
+
   function open(kind, details) {
     var wasOpen = dialog.hasAttribute('data-open');
     if (!wasOpen) modalOpener = document.activeElement;
@@ -429,7 +484,11 @@
           }
         );
       }
-      if (!target) target = el('judging-action-bar').querySelector('button');
+      if (!target) {
+        target =
+          el('judging-action-bar').querySelector('button') ||
+          el('judging-rounds').querySelector('[aria-current="step"]');
+      }
       if (target) target.focus({ preventScroll: true });
     }
     modalOpener = null;
@@ -440,7 +499,13 @@
     var before = document.activeElement;
     var action = before && before.getAttribute('data-action');
     var id = before && before.getAttribute('data-id');
-    var round = panel.edit ? activeRound() : selected();
+    var round =
+      panel.roundNumber != null
+        ? rounds()[panel.roundNumber]
+        : panel.edit
+          ? activeRound()
+          : selected();
+    if (!round) return close();
     el('judging-dialog-context').textContent =
       roundLabel(round.number) + (panel.edit ? ' · правка' : '');
     var title =
@@ -454,7 +519,9 @@
                 ? 'Переголосование'
                 : 'Голосование',
             night: 'Отстрел',
-            removeRound: 'Удалить ' + roundLabel(round.number) + ' с записями?',
+            roundMenu: 'Действия с кругом',
+            removeRound: 'Удалить круг с записями?',
+            clearNotes: 'Очистить заметки и действия игроков?',
           }[panel.kind];
     el('judging-dialog-title').textContent = title;
     var discipline = el('judging-player-discipline');
@@ -503,21 +570,36 @@
       );
     } else playerNav.replaceChildren();
     var body = el('judging-dialog-body');
-    var content =
-      panel.kind === 'player'
-        ? playerPanel(round)
-        : panel.kind === 'vote'
-          ? votePanel(round)
-          : panel.kind === 'night'
-            ? nightPanel(round)
-            : panel.kind === 'removeRound'
-              ? [primary('Удалить', 'remove-round')]
-              : [
-                  primary('Вернуться на игровой стол', 'table'),
-                  ...(round.number
-                    ? [button('Удалить ' + roundLabel(round.number), 'confirm-remove-round')]
-                    : []),
-                ];
+    var content;
+    switch (panel.kind) {
+      case 'player':
+        content = playerPanel(round);
+        break;
+      case 'vote':
+        content = votePanel(round);
+        break;
+      case 'night':
+        content = nightPanel(round);
+        break;
+      case 'roundMenu': {
+        var hasNotes = app.players.some(function (p) {
+          return entries(round, p.id).length;
+        });
+        content = [
+          button('Очистить заметки', 'confirm-clear-notes', null, { disabled: !hasNotes }),
+        ];
+        if (round.number) content.push(button('Удалить круг', 'confirm-remove-round'));
+        break;
+      }
+      case 'removeRound':
+        content = [primary('Удалить', 'remove-round')];
+        break;
+      case 'clearNotes':
+        content = [primary('Очистить', 'clear-notes')];
+        break;
+      default:
+        content = [primary('Вернуться на игровой стол', 'table')];
+    }
     body.replaceChildren(...content);
     if (action) {
       var replacement = Array.from(dialog.querySelectorAll('button:not(:disabled)')).find(
@@ -1071,7 +1153,7 @@
   }
 
   function removeSelectedRound() {
-    var number = selected().number;
+    var number = panel.roundNumber;
     var before = current();
     var log = app.judgingApi.removeRound(app.players, app.gameLog, number);
     if (!log) return;
@@ -1093,7 +1175,7 @@
       if (data.draft.key === draftKey(kind, before)) data.draft.key = draftKey(kind, after);
     }
     updateLiveRoster(before, after);
-    viewing = Math.min(number, after.number);
+    if (viewing != null) viewing = Math.min(viewing > number ? viewing - 1 : viewing, after.number);
     refreshDeskAfterChange();
     close();
   }
@@ -1318,9 +1400,18 @@
     },
     'add-round': addRound,
     'confirm-remove-round': function () {
-      open('removeRound');
+      open('removeRound', { roundNumber: panel.roundNumber });
     },
     'remove-round': removeSelectedRound,
+    'confirm-clear-notes': function () {
+      open('clearNotes', { roundNumber: panel.roundNumber });
+    },
+    'clear-notes': function () {
+      delete store().notes[panel.roundNumber];
+      app.saveState();
+      renderDesk();
+      close();
+    },
     table: function () {
       close();
       app.navigateToScreen('game-screen');
@@ -1332,6 +1423,7 @@
       close();
     },
     round: function (id) {
+      if (panel) return;
       viewing = Number(id);
       renderDesk();
     },

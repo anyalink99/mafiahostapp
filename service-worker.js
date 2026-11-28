@@ -1,5 +1,5 @@
 // BUILD:PRECACHE-BEGIN (автогенерация scripts/build-sw.cjs — не редактировать руками)
-var CACHE_NAME = 'mafia-host-static-2221f98f0bda';
+var CACHE_NAME = 'mafia-host-static-17292273ef0a';
 var ASSETS = [
   './',
   './audio/1.mp3',
