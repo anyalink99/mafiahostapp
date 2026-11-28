@@ -12,6 +12,7 @@
     function next() {
       var round = {
         number: rounds.length,
+        events: [],
         seats: rounds.length ? null : seats.slice(),
         beforeNight: live.slice(),
         night: null,
@@ -49,18 +50,20 @@
         finish({ type: 'unrecorded' });
       }
       current.night = event;
+      current.events.push(event);
       current.nightLive = live.slice();
       remove(deaths, 'shot');
       current.seats = live.slice();
     }
     function recordVote(event) {
+      current.events.push(event);
       current.voteEvents.push({ event: event, live: live.slice() });
     }
 
     events.forEach(function (event) {
       if (!event) return;
       var type = event.type;
-      if (type === 'night_miss' || type === 'night_corrected' || type === 'night_target')
+      if (['night_miss', 'night_skip', 'night_corrected', 'night_target'].includes(type))
         openDay(event, []);
       else if (type === 'urban_night') openDay(event, (event.result && event.result.deaths) || []);
       else if (type === 'elimination') {
@@ -70,8 +73,11 @@
           recordVote(event);
           finish(event, [event.playerId]);
         } else if (event.reason === 'disqual') {
+          current.events.push(event);
           current.disqualifications.push(event);
           remove([event.playerId], 'disqual');
+        } else if (event.source === 'urban_night') {
+          current.events.push(event);
         }
       } else if (type === 'vote_raise_all') {
         recordVote(event);
@@ -88,6 +94,7 @@
         finish(event);
       }
     });
+    if (!current.events.length && rounds.at(-2)?.outcome?.holdNextRound) rounds.pop();
     return { rounds: rounds, reasons: reasons };
   }
 
@@ -138,6 +145,11 @@
     var log = events.flatMap(function (event) {
       return slots.get(event) || [event];
     });
+    reconcileRoster(players, events, log);
+    return log;
+  }
+
+  function reconcileRoster(players, events, log) {
     var before = replay(players, events).reasons;
     var after = replay(players, log).reasons;
     players.forEach(function (p) {
@@ -148,6 +160,40 @@
         p.eliminationReason = after[p.id] || null;
       }
     });
+  }
+
+  function removeRound(players, events, number) {
+    var rounds = replay(players, events).rounds;
+    if (!rounds[number] || number === 0) return null;
+    var previous = rounds[number - 1].outcome;
+    var removed = new Set(rounds[number].events);
+    var last = number === rounds.length - 1;
+    if (last && previous.manualAdvance) removed.add(previous);
+    var later = new Set(
+      rounds.slice(number + 1).flatMap(function (round) {
+        return round.events;
+      })
+    );
+    var log = [];
+    events.forEach(function (event) {
+      if (removed.has(event)) {
+        // A night can start a legacy round without an explicit preceding vote.
+        if (!last && previous.type === 'unrecorded' && event === rounds[number].night) {
+          log.push({
+            type: 'vote_skip',
+            manualAdvance: true,
+            source: 'judging',
+            dayNum: number,
+            ts: event.ts,
+          });
+        }
+      } else if (last && event === previous) {
+        log.push(Object.assign({}, event, { holdNextRound: true }));
+      } else if (later.has(event) && event.source === 'judging' && Number.isInteger(event.dayNum)) {
+        log.push(Object.assign({}, event, { dayNum: event.dayNum - 1 }));
+      } else log.push(event);
+    });
+    reconcileRoster(players, events, log);
     return log;
   }
 
@@ -184,5 +230,5 @@
     };
   }
 
-  app.judgingApi = { project: project, tally: tally, replace: replace };
+  app.judgingApi = { project: project, tally: tally, replace: replace, removeRound: removeRound };
 })(window.MafiaApp);

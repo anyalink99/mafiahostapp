@@ -64,7 +64,9 @@
       if (typeof roundNum === 'number' && roundNum > 0) head += ' #' + roundNum;
       return head;
     }
-    if (e.type === 'vote_skip') return voteRoundHead(false) + ' пропущено.';
+    if (e.type === 'vote_skip')
+      return voteRoundHead(false) + (e.manualAdvance ? ' — итог не записан.' : ' пропущено.');
+    if (e.type === 'night_skip') return 'Отстрел не записан.';
     if (e.type === 'night_corrected') return 'Отстрел №' + e.playerId + ' отменён.';
     if (e.type === 'night_target') return 'Выстрел в №' + e.playerId + ' (уже вне стола).';
     if (e.type === 'night_miss') {
@@ -327,6 +329,7 @@
     return (
       e &&
       (e.type === 'night_miss' ||
+        e.type === 'night_skip' ||
         e.type === 'night_target' ||
         (e.type === 'elimination' &&
           (e.reason === 'shot' || (e.reason === 'disqual' && !isJudgingRemoval(e)))))

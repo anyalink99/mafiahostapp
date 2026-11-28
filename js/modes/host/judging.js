@@ -161,7 +161,7 @@
   }
 
   function nightLine(night) {
-    if (!night) return 'Отстрел не записан';
+    if (!night || night.type === 'night_skip') return 'Отстрел не записан';
     if (night.type === 'night_miss') return 'Мафия промахнулась';
     if (night.type === 'night_corrected') return 'Отстрел №' + night.playerId + ' отменён';
     if (night.type === 'night_target') return 'Цель: ' + name(night.playerId) + ' · уже вне стола';
@@ -173,6 +173,7 @@
   }
 
   function outcomeLine(outcome) {
+    if (outcome.manualAdvance) return 'Итог голосования не записан';
     if (outcome.type === 'vote_skip') return 'Голосование пропущено';
     if (outcome.type === 'unrecorded') return 'Итог голосования не записан';
     if (outcome.outsideWinnerId)
@@ -213,6 +214,7 @@
         );
       })
     );
+    strip.appendChild(button('+', 'add-round', null, { icon: true, label: 'Добавить круг' }));
     var live = round === latest ? latest.live : round.seats || round.beforeNight;
     deskRound = round;
     deskPlayers = app.players.map(function (p) {
@@ -340,6 +342,11 @@
       !round.seats ||
       (round.night && round.night.type === 'night_corrected' && !round.ballots.length);
     var bar = el('judging-action-bar');
+    bar.classList.toggle('hidden', round === latest && !!round.outcome);
+    if (round === latest && round.outcome) {
+      bar.replaceChildren();
+      return;
+    }
     bar.replaceChildren(
       round !== latest
         ? primary('К текущему кругу', 'latest')
@@ -447,6 +454,7 @@
                 ? 'Переголосование'
                 : 'Голосование',
             night: 'Отстрел',
+            removeRound: 'Удалить ' + roundLabel(round.number) + ' с записями?',
           }[panel.kind];
     el('judging-dialog-title').textContent = title;
     var discipline = el('judging-player-discipline');
@@ -502,7 +510,14 @@
           ? votePanel(round)
           : panel.kind === 'night'
             ? nightPanel(round)
-            : [primary('Вернуться на игровой стол', 'table')];
+            : panel.kind === 'removeRound'
+              ? [primary('Удалить', 'remove-round')]
+              : [
+                  primary('Вернуться на игровой стол', 'table'),
+                  ...(round.number
+                    ? [button('Удалить ' + roundLabel(round.number), 'confirm-remove-round')]
+                    : []),
+                ];
     body.replaceChildren(...content);
     if (action) {
       var replacement = Array.from(dialog.querySelectorAll('button:not(:disabled)')).find(
@@ -657,27 +672,33 @@
 
   function seedNight(live, event) {
     var shots = Object.assign({}, event && event.shots);
-    var shooters = Object.keys(shots).length
-      ? Object.keys(shots).map(Number)
-      : app
-          .getHostDealtRoles()
-          .filter(function (role) {
-            return (role.code === 'mafia' || role.code === 'don') && live.includes(role.seatId);
-          })
-          .map(function (role) {
-            return role.seatId;
-          });
+    var shooters =
+      event && event.shooterIds
+        ? event.shooterIds.slice()
+        : Object.keys(shots).length
+          ? Object.keys(shots).map(Number)
+          : app
+              .getHostDealtRoles()
+              .filter(function (role) {
+                return (role.code === 'mafia' || role.code === 'don') && live.includes(role.seatId);
+              })
+              .map(function (role) {
+                return role.seatId;
+              });
     return {
       target:
-        !event || event.type === 'night_corrected'
+        !event || event.type === 'night_corrected' || event.type === 'night_skip'
           ? null
           : event.type === 'night_miss'
             ? 0
             : event.playerId,
       shooters: shooters,
-      shooter: shooters[0],
+      shooter:
+        shooters.find(function (id) {
+          return shots[id] == null;
+        }) ?? shooters[0],
       shots: shots,
-      editingShooters: false,
+      editingShooters: !shooters.length,
     };
   }
 
@@ -850,12 +871,18 @@
     var draft = draftFor('night', round);
     var missed = draft.target === 0;
     var content = [
-      hint('Выберите цель отстрела или промах.'),
       tableKeypad(round.live, 'shot', 'Кого отстрелили', function (id) {
         return { on: id === draft.target };
       }),
-      button('Промах', 'shot', 0, { on: missed }),
     ];
+    if (!missed) {
+      content.push(
+        h('div', { className: 'flex items-center gap-2' }, [
+          button('Промах', 'quick-miss', null, { cls: 'flex-1' }),
+          button('…', 'shot', 0, { icon: true, label: 'Указать, кто куда стрелял' }),
+        ])
+      );
+    }
     if (missed) {
       content.push(text('h3', 'font-display text-mafia-gold/90', 'Куда стрелял каждый мафиози'));
       if (!draft.shooters.length || draft.editingShooters) {
@@ -904,14 +931,6 @@
         );
       }
     }
-    var ready =
-      draft.target > 0 ||
-      (missed &&
-        !draft.editingShooters &&
-        draft.shooters.length &&
-        draft.shooters.every(function (id) {
-          return draft.shots[id] != null;
-        }));
     content.push(
       primary(
         missed
@@ -919,9 +938,8 @@
           : draft.target
             ? (round.live.includes(draft.target) ? 'Записать отстрел №' : 'Записать цель №') +
               draft.target
-            : 'Записать отстрел',
-        'night-finish',
-        !ready
+            : 'Пропустить ночь',
+        'night-finish'
       )
     );
     return content;
@@ -976,6 +994,12 @@
     var edit = panel.edit;
     var kind = panel.kind;
     var before = current();
+    if (edit.original.at(-1).holdNextRound && replacement.length) {
+      replacement = replacement.slice();
+      replacement[replacement.length - 1] = Object.assign({}, replacement.at(-1), {
+        holdNextRound: true,
+      });
+    }
     var log = app.judgingApi.replace(
       app.players,
       app.gameLog,
@@ -991,7 +1015,7 @@
     app.gameLog = log;
     var after = current();
     if (kind === 'vote' && edit.round.number === before.number) {
-      var latest = after.number === before.number ? after.ballots.at(-1) : null;
+      var latest = after.number === before.number && !after.outcome ? after.ballots.at(-1) : null;
       syncOrdinaryVote(latest || { type: 'vote_skip' }, !!after.raise);
       store().draft = null;
     } else updateLiveRoster(before, after);
@@ -1000,7 +1024,7 @@
   }
 
   function updateLiveRoster(before, after) {
-    if (before.number === after.number && before.live.join() !== after.live.join()) {
+    if (before.live.join() !== after.live.join()) {
       var data = app.judgingData;
       if (data && data.draft) {
         var draftKind = data.draft.key.split(':')[0];
@@ -1035,6 +1059,43 @@
         }
       }
     }
+  }
+
+  function addRound() {
+    var latest = current();
+    viewing = null;
+    if (latest.outcome?.holdNextRound) {
+      delete latest.outcome.holdNextRound;
+      refreshDeskAfterChange();
+    } else commit({ type: 'vote_skip', manualAdvance: true });
+  }
+
+  function removeSelectedRound() {
+    var number = selected().number;
+    var before = current();
+    var log = app.judgingApi.removeRound(app.players, app.gameLog, number);
+    if (!log) return;
+    app.gameLog = log;
+    var data = store();
+    var notes = {};
+    Object.entries(data.notes).forEach(function (pair) {
+      var index = Number(pair[0]);
+      if (index !== number) notes[index > number ? index - 1 : index] = pair[1];
+    });
+    data.notes = notes;
+    var after = current();
+    if (number === before.number) {
+      data.draft = null;
+      var pending = !after.outcome && after.ballots.at(-1);
+      syncOrdinaryVote(pending || { type: 'vote_skip' }, !!after.raise);
+    } else if (data.draft) {
+      var kind = data.draft.key.split(':')[0];
+      if (data.draft.key === draftKey(kind, before)) data.draft.key = draftKey(kind, after);
+    }
+    updateLiveRoster(before, after);
+    viewing = Math.min(number, after.number);
+    refreshDeskAfterChange();
+    close();
   }
 
   function applyDisqualification() {
@@ -1255,6 +1316,11 @@
     tools: function () {
       open('tools');
     },
+    'add-round': addRound,
+    'confirm-remove-round': function () {
+      open('removeRound');
+    },
+    'remove-round': removeSelectedRound,
     table: function () {
       close();
       app.navigateToScreen('game-screen');
@@ -1418,6 +1484,12 @@
       draftFor('night', activeRound()).target = Number(id);
       refreshDraft();
     },
+    'quick-miss': function () {
+      var event = { type: 'night_miss' };
+      if (panel.edit) return finishEdit([event]);
+      commit(event);
+      close();
+    },
     'shooter-edit': function () {
       draftFor('night', activeRound()).editingShooters = true;
       refreshDraft();
@@ -1462,15 +1534,14 @@
         eliminated = [draft.target];
       } else if (player(draft.target)) {
         event = { type: 'night_target', playerId: draft.target };
-      } else if (
-        draft.target === 0 &&
-        draft.shooters.length &&
-        !draft.editingShooters &&
-        draft.shooters.every(function (id) {
-          return draft.shots[id] != null;
-        })
-      ) {
-        event = { type: 'night_miss', shots: Object.assign({}, draft.shots) };
+      } else if (draft.target === 0) {
+        event = {
+          type: 'night_miss',
+          shots: Object.assign({}, draft.shots),
+          shooterIds: draft.shooters.slice(),
+        };
+      } else if (draft.target == null) {
+        event = { type: 'night_skip' };
       } else return;
       if (panel.edit) return finishEdit([event]);
       commit(event, eliminated);

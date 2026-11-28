@@ -101,7 +101,12 @@
     });
     for (var i = 0; i < sorted.length; i++) {
       var ev = sorted[i];
-      if (ev && (ev.type === 'night_miss' || ev.type === 'night_target')) return null;
+      if (
+        ev &&
+        (['night_miss', 'night_target', 'night_skip'].includes(ev.type) ||
+          (ev.manualAdvance && ev.dayNum > 1))
+      )
+        return null;
       if (
         ev &&
         ev.type === 'elimination' &&

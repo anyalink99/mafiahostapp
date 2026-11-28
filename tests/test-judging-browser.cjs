@@ -167,7 +167,10 @@ async function exercise(browser, base, width) {
   await click('shot', 0);
   await click('miss-target', 1);
   await click('miss-target', 4);
-  assert.ok(await action('night-finish').isDisabled());
+  assert.ok(await action('night-finish').isEnabled());
+  await click('night-finish');
+  assert.deepEqual(await page.evaluate(() => window.MafiaApp.gameLog.at(-1).shots), { 8: 1, 9: 4 });
+  await click('edit-night');
   await click('miss-target', 0);
   await click('night-finish');
   assert.match(
@@ -372,6 +375,62 @@ async function exercise(browser, base, width) {
     await page.locator('#judging-round-log').textContent(),
     /Переголосование|Поднятие/
   );
+  // Remove the automatically opened last round without undoing the vote that opened it.
+  const removeRound = async () => {
+    await click('tools');
+    await click('confirm-remove-round');
+    await click('remove-round');
+  };
+  await click('round', 1);
+  await removeRound();
+  assert.equal(await action('round').count(), 1);
+  assert.equal(await page.evaluate(() => window.MafiaApp.getActivePlayerCount()), 9);
+  await click('add-round');
+  await click('night');
+  await click('quick-miss');
+  assert.match(await page.locator('#judging-round-log').textContent(), /Мафия промахнулась/);
+  await click('edit-night');
+  await click('shot', 9);
+  await click('night-finish');
+  assert.equal(await page.evaluate(() => window.MafiaApp.getActivePlayerCount()), 8);
+  await click('add-round');
+  await seat(5).click();
+  await click('mark', 'check');
+  await click('mark-target', 4);
+  await click('add-mark');
+  await click('close');
+  // The next circle can consist entirely of notes, with no night or ballot recorded.
+  await click('add-round');
+  await click('night');
+  await click('night-finish');
+  assert.equal(await page.evaluate(() => window.MafiaApp.gameLog.at(-1).type), 'night_skip');
+  await click('vote');
+  await click('nominate', 5);
+  await click('close');
+  await click('round', 1);
+  await click('tools');
+  await click('confirm-remove-round');
+  await click('close');
+  assert.equal(await action('round').count(), 4);
+  await removeRound();
+  assert.equal(await action('round').count(), 3);
+  assert.match(await seat(5).textContent(), /4\?/);
+  assert.equal(await page.evaluate(() => window.MafiaApp.players[8].eliminationReason), null);
+  await page.reload();
+  await page.evaluate(() => window.MafiaApp.navigateToScreen('game-screen'));
+  await enter();
+  assert.equal(await action('round').count(), 3);
+  await click('vote');
+  assert.equal(await action('nominate', 5).getAttribute('aria-pressed'), 'true');
+  await click('close');
+  await removeRound();
+  assert.equal(await action('round').count(), 2);
+  assert.match(await seat(5).textContent(), /4\?/);
+  await removeRound();
+  assert.equal(await action('round').count(), 1);
+  await click('tools');
+  assert.equal(await action('confirm-remove-round').count(), 0);
+  await click('close');
   assert.deepEqual(errors, []);
   await context.close();
   console.log(
